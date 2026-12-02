@@ -201,7 +201,15 @@
     return u;
   }
   async function buscarUrl(url, aba) {
-    const resp = await fetch(urlParaCsv(url, aba), { cache: 'no-store' });
+    let resp;
+    try {
+      resp = await fetch(urlParaCsv(url, aba), { cache: 'no-store' });
+    } catch (e) {
+      if (/sharepoint\.com|onedrive|1drv\.ms|office\.com|live\.com/i.test(url)) {
+        throw new Error('links do SharePoint/OneDrive/Office 365 são privados e o navegador bloqueia a leitura pelo site. Em Fontes, apague esse link e use "Vincular arquivo do computador" (escolha o Excel na pasta sincronizada do SharePoint).');
+      }
+      throw new Error('não foi possível acessar o link. Verifique a internet e se a planilha está compartilhada como "Qualquer pessoa com o link – Leitor".');
+    }
     if (!resp.ok) throw new Error(`HTTP ${resp.status} ao acessar o link`);
     const buf = await resp.arrayBuffer();
     const b = new Uint8Array(buf);
