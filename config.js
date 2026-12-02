@@ -5,7 +5,7 @@ window.APP_CONFIG = {
   // Senhas por perfil, guardadas como hash SHA-256.
   // Para gerar um hash novo: abra o app, aperte F12 e rode no console:
   //   gerarHash('minha-senha-nova')
-  // Senha padrão: qualidade@2026  (TROQUE!)
+  // Para trocar a senha, gere um hash novo (veja acima) e substitua abaixo.
   perfis: {
     'Qualidade': 'c37bdb7356265d9b2ca78311b02d48ee6030961a095d50a675cc64f4c46f44b8',
   },
@@ -16,13 +16,15 @@ window.APP_CONFIG = {
 
   // Fontes padrão para toda a equipe. Aceita:
   //  - link "Publicar na Web" em CSV do Google Planilhas (…/pub?gid=…&output=csv)
-  //  - link normal da planilha (…/spreadsheets/d/ID/edit) compartilhada como
-  //    "Qualquer pessoa com o link" — o app usa o nome da aba abaixo
+  //  - link normal da planilha compartilhada como "Qualquer pessoa com o link".
+  //    MELHOR: copie o link com a aba aberta (termina em #gid=NÚMERO) — o app lê
+  //    exatamente aquela aba. Sem o gid, o app procura a aba pelo nome abaixo.
   //  - link direto para um arquivo .csv ou .xlsx que permita acesso (CORS)
   // Deixe vazio ('') para começar com os dados de exemplo.
+  // Datas em dia/mês ou mês/dia (planilha em localidade EUA) são reconhecidas sozinhas.
   fontes: {
-    filial:        { url: '', aba: '1.0' },
-    matrizEntrada: { url: '', aba: 'Entrada' },
-    matrizRevisao: { url: '', aba: 'Revisão' },
+    filial:        { url: 'https://docs.google.com/spreadsheets/d/1UfenRxJJeNeokhCjGKSLwX8hGHXAr5hnuc7k3GhPV7c/edit#gid=1276356310', aba: '1.0' },
+    matrizEntrada: { url: 'https://docs.google.com/spreadsheets/d/1KnbIsTKnVZCXIdwj4rOff8gmuUkdwhDV09CQSZBm-Xo/edit#gid=0', aba: 'Entrada' },
+    matrizRevisao: { url: 'https://docs.google.com/spreadsheets/d/1KnbIsTKnVZCXIdwj4rOff8gmuUkdwhDV09CQSZBm-Xo/edit#gid=1758816802', aba: 'Revisão' },
   },
 };

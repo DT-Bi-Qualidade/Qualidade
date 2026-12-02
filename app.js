@@ -49,7 +49,7 @@
   const lsGet = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
-  function parseDate(v) {
+  function parseDate(v, mdy = false) {
     if (v === null || v === undefined || v === '') return '';
     if (v instanceof Date) {
       if (isNaN(v)) return '';
@@ -66,22 +66,36 @@
     if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return isoKey(+m[1], +m[2], +m[3]);
     if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))) {
       let y = +m[3]; if (y < 100) y += 2000;
-      return isoKey(y, +m[2], +m[1]);
+      return mdy ? isoKey(y, +m[1], +m[2]) : isoKey(y, +m[2], +m[1]);
     }
     if ((m = s.match(/^(\d{1,2})\/(\d{4})$/))) return isoKey(+m[2], +m[1], 1);
     if (/^\d{5}([.,]\d+)?$/.test(s)) return parseDate(parseFloat(s.replace(',', '.')));
     return '';
   }
 
-  function parseNum(v) {
+  function parseNum(v, us = false) {
     if (typeof v === 'number') return isFinite(v) ? v : 0;
     let s = String(v ?? '').trim().replace(/\s/g, '');
     if (!s) return 0;
+    if (us) { const n = parseFloat(s.replace(/,/g, '').replace(/[^\d.-]/g, '')); return isFinite(n) ? n : 0; }
     if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
     else if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
     else if (s.includes(',')) s = s.replace(',', '.');
     const n = parseFloat(s.replace(/[^\d.-]/g, ''));
     return isFinite(n) ? n : 0;
+  }
+
+  // Planilhas do Google em localidade EUA exportam datas como mês/dia/ano e números como 1,234.5.
+  function detectarFormatoEUA(rows, cols) {
+    let mdy = 0, dmy = 0;
+    rows.forEach((r) => cols.forEach((i) => {
+      if (i < 0) return;
+      const m = String(r[i] ?? '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+      if (!m) return;
+      if (+m[1] > 12 && +m[2] <= 12) dmy++;
+      else if (+m[2] > 12 && +m[1] <= 12) mdy++;
+    }));
+    return mdy > dmy;
   }
 
   /* ---------------- normalização de categorias ---------------- */
@@ -153,8 +167,17 @@
   }
   function lerWorkbook(buf, aba) {
     const wb = XLSX.read(buf, { type: 'array', cellDates: true });
-    const nome = escolherAba(wb, aba);
-    return XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' });
+    const aoaDe = (nome) => XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' });
+    const n = norm(aba);
+    const porNome = wb.SheetNames.find((s) => norm(s) === n) || wb.SheetNames.find((s) => n && norm(s).includes(n));
+    if (porNome) return aoaDe(porNome);
+    // aba renomeada: usa a primeira que tenha cabeçalho com "Lote" e "Quantidade" (ou "Liberado", na Revisão)
+    for (const nome of wb.SheetNames) {
+      const aoa = aoaDe(nome);
+      const ok = aoa.slice(0, 15).some((r) => { const h = r.map(norm); return h.some((c) => /^lote( |$)/.test(c)) && h.some((c) => c.startsWith('quantidade') || c.startsWith('liberado')); });
+      if (ok) return aoa;
+    }
+    return aoaDe(escolherAba(wb, aba));
   }
   function lerCsvTexto(texto) {
     return Papa.parse(texto.replace(/^﻿/, ''), { skipEmptyLines: true }).data;
@@ -168,6 +191,10 @@
       return u;
     }
     const m = u.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    const g = u.match(/[#?&]gid=(\d+)/);
+    if (m && g && !/output=csv|tqx=out:csv|format=csv/.test(u)) {
+      return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv&gid=${g[1]}`;
+    }
     if (m && !/output=csv|tqx=out:csv|format=csv/.test(u)) {
       return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(aba || '')}`;
     }
@@ -206,17 +233,18 @@
       ['status', ['status do pallet', 'status', 'situacao', 'observacao']],
       ['obs', ['observacao', 'obs']],
     ], 'Filial');
+    const us = detectarFormatoEUA(rows, [ix.data, ix.fabricacao]);
     return rows.map((r) => {
       const [status, statusDet] = normStatusFilial(cel(r, ix.status));
       const fab = cel(r, ix.fabricacao);
       return {
         fonte: 'Filial', tipo: 'entrada', tipoLabel: 'Entrada',
-        data: parseDate(cel(r, ix.data)),
+        data: parseDate(cel(r, ix.data), us),
         origem: normOrigem(cel(r, ix.origem)),
         produto: txt(r, ix.produto) || 'Não informado',
         lote: txt(r, ix.lote),
-        fabricacao: parseDate(fab) || String(fab ?? '').trim(),
-        qtd: parseNum(cel(r, ix.qtd)),
+        fabricacao: parseDate(fab, us) || String(fab ?? '').trim(),
+        qtd: parseNum(cel(r, ix.qtd), us),
         planta: normPlanta(cel(r, ix.planta)),
         problema: normProblema(cel(r, ix.problema)),
         status, statusDet,
@@ -238,16 +266,17 @@
       ['planta', ['planta produtora', 'planta']],
       ['obs', ['observacao', 'obs']],
     ], 'Matriz – Entrada');
+    const us = detectarFormatoEUA(rows, [ix.data, ix.fabricacao]);
     return rows.map((r) => {
       const fab = cel(r, ix.fabricacao);
       return {
         fonte: 'Matriz', tipo: 'entrada', tipoLabel: 'Entrada',
-        data: parseDate(cel(r, ix.data)),
+        data: parseDate(cel(r, ix.data), us),
         origem: normOrigem(cel(r, ix.origem)),
         produto: txt(r, ix.produto) || 'Não informado',
         lote: txt(r, ix.lote),
-        fabricacao: parseDate(fab) || String(fab ?? '').trim(),
-        qtd: parseNum(cel(r, ix.qtd)),
+        fabricacao: parseDate(fab, us) || String(fab ?? '').trim(),
+        qtd: parseNum(cel(r, ix.qtd), us),
         planta: normPlanta(cel(r, ix.planta)),
         problema: normProblema(cel(r, ix.problema)),
         status: 'Entrada Matriz', statusDet: 'Entrada na Matriz',
@@ -269,24 +298,25 @@
       ['lote', ['lote']],
       ['obs', ['observacao', 'obs']],
     ], 'Matriz – Revisão');
+    const us = detectarFormatoEUA(rows, [ix.data]);
     const out = [];
     rows.forEach((r) => {
       const base = {
         fonte: 'Matriz', tipo: 'revisao', tipoLabel: 'Revisão',
-        data: parseDate(cel(r, ix.data)),
+        data: parseDate(cel(r, ix.data), us),
         produto: txt(r, ix.produto),
         lote: txt(r, ix.lote),
         fabricacao: '', origem: '', planta: '', problema: '',
         obs: txt(r, ix.obs),
-        pessoas: parseNum(cel(r, ix.pessoas)) || '',
+        pessoas: parseNum(cel(r, ix.pessoas), us) || '',
       };
       if (!base.lote && !base.produto) return;
-      const partes = [['Liberado', parseNum(cel(r, ix.liberado))], ['Reprocesso', parseNum(cel(r, ix.reprocesso))], ['Descarte', parseNum(cel(r, ix.descarte))]];
+      const partes = [['Liberado', parseNum(cel(r, ix.liberado), us)], ['Reprocesso', parseNum(cel(r, ix.reprocesso), us)], ['Descarte', parseNum(cel(r, ix.descarte), us)]];
       let algum = false;
       for (const [st, q] of partes) {
         if (q > 0) { algum = true; out.push({ ...base, qtd: q, status: st, statusDet: `Revisão – ${st === 'Liberado' ? 'Liberado p/ estoque' : st === 'Reprocesso' ? 'Reprocesso (produção)' : 'Descarte (fécula B)'}` }); }
       }
-      const soma = parseNum(cel(r, ix.soma));
+      const soma = parseNum(cel(r, ix.soma), us);
       if (!algum && soma > 0) out.push({ ...base, qtd: soma, status: 'Revisado', statusDet: 'Revisado (sem destino)' });
     });
     return out;
@@ -384,6 +414,7 @@
     pagina: 1,
     charts: {},
     arquivosSessao: null, // arquivos enviados nesta sessão (caso não caibam no localStorage)
+    vinculos: {}, // arquivos vinculados do computador (handles)
   };
 
   function lerFontes() {
@@ -394,23 +425,86 @@
     return f;
   }
 
+  /* ---------------- arquivo vinculado do computador (Edge/Chrome) ----------------
+     O navegador não deixa um site abrir um caminho C:\... sozinho. Com a File System Access API
+     o usuário escolhe o arquivo uma vez; guardamos a "ligação" (handle) no IndexedDB e relemos
+     o arquivo a cada abertura/Atualizar — ex.: o Excel da pasta do SharePoint sincronizada pelo OneDrive. */
+  const podeVincular = typeof window.showOpenFilePicker === 'function';
+  const idb = (() => {
+    let p;
+    const abrir = () => (p ||= new Promise((ok, erro) => {
+      const r = indexedDB.open('qc_db', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('vinculos');
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    }));
+    const tx = async (modo, fn) => {
+      const db = await abrir();
+      return new Promise((ok, erro) => {
+        const t = db.transaction('vinculos', modo), req = fn(t.objectStore('vinculos'));
+        t.oncomplete = () => ok(req && req.result); t.onerror = () => erro(t.error);
+      });
+    };
+    return {
+      get: (k) => tx('readonly', (s) => s.get(k)),
+      set: (k, v) => tx('readwrite', (s) => s.put(v, k)),
+      del: (k) => tx('readwrite', (s) => s.delete(k)),
+      clear: () => tx('readwrite', (s) => s.clear()),
+    };
+  })();
+  async function lerVinculos() {
+    const v = {};
+    if (!podeVincular) return v;
+    try { for (const { key } of FONTES_DEF) { const h = await idb.get(key); if (h) v[key] = h; } } catch { /* sem IndexedDB */ }
+    return v;
+  }
+  async function lerVinculo(h, aba) {
+    if ((await h.queryPermission({ mode: 'read' })) !== 'granted') return { pendente: true };
+    let file;
+    try { file = await h.getFile(); } catch (e) {
+      if (e.name === 'NotFoundError') throw new Error(`o arquivo vinculado "${h.name}" não foi encontrado (foi movido, renomeado ou saiu da sincronização). Vincule de novo em Fontes.`);
+      throw new Error(`não foi possível ler "${h.name}" agora (o OneDrive pode estar sincronizando). Tente Atualizar em instantes.`);
+    }
+    return { aoa: await lerArquivo(file, aba), info: { nome: file.name, mod: file.lastModified } };
+  }
+  // pedido de permissão precisa de um clique do usuário (botão Permitir / Atualizar)
+  async function pedirPermissoes() {
+    for (const h of Object.values(st.vinculos || {})) {
+      try { if ((await h.queryPermission({ mode: 'read' })) !== 'granted') await h.requestPermission({ mode: 'read' }); } catch { /* ignora */ }
+    }
+  }
+
   async function carregarDados() {
     const fontes = lerFontes();
     const arquivos = st.arquivosSessao || lsGet(LS_ARQ, {});
-    const algumaConfigurada = FONTES_DEF.some(({ key }) => arquivos[key] || (fontes[key].url || '').trim());
+    st.vinculos = await lerVinculos();
+    const algumaConfigurada = FONTES_DEF.some(({ key }) => st.vinculos[key] || arquivos[key] || (fontes[key].url || '').trim());
     st.exemplo = fontes.usarExemplo || !algumaConfigurada;
-    const brutos = {}, erros = [];
+    const brutos = {}, erros = [], infoVinc = {}, pendentes = [];
     $('btnAtualizar').disabled = true;
     if (st.exemplo) Object.assign(brutos, gerarExemplo());
     else {
       await Promise.all(FONTES_DEF.map(async ({ key, titulo }) => {
-        try {
+        brutos[key] = null;
+        if (st.vinculos[key]) { // 1º: arquivo vinculado do computador
+          try {
+            const r = await lerVinculo(st.vinculos[key], fontes[key].aba);
+            if (r.aoa) { brutos[key] = r.aoa; infoVinc[key] = r.info; return; }
+            pendentes.push({ titulo, nome: st.vinculos[key].name });
+          } catch (e) { erros.push(`${titulo}: ${e.message}`); }
+        }
+        try { // 2º: arquivo enviado · 3º: link
           if (arquivos[key]) brutos[key] = arquivos[key].aoa;
           else if ((fontes[key].url || '').trim()) brutos[key] = await buscarUrl(fontes[key].url, fontes[key].aba);
-          else brutos[key] = null;
         } catch (e) { erros.push(`${titulo}: ${e.message}`); brutos[key] = null; }
       }));
     }
+    // aviso para liberar a leitura do arquivo do computador
+    const av = $('avisoVinculo');
+    if (pendentes.length) {
+      av.querySelector('.av-txt').innerHTML = 'Para ler ' + pendentes.map((p) => `<b>${esc(p.titulo)}</b> direto do arquivo <b>${esc(p.nome)}</b>`).join(' e ') +
+        ' do seu computador, o navegador precisa da sua autorização.' + (pendentes.some((p) => brutos[FONTES_DEF.find((f) => f.titulo === p.titulo).key]) ? ' Enquanto isso, mostrando os dados do link.' : '');
+      av.classList.remove('hidden');
+    } else av.classList.add('hidden');
     const proc = (fn, aoa, titulo) => { if (!aoa) return []; try { return fn(aoa); } catch (e) { erros.push(`${titulo}: ${e.message}`); return []; } };
     const filial = proc(processarFilial, brutos.filial, 'Filial');
     const mEnt = proc(processarMatrizEntrada, brutos.matrizEntrada, 'Matriz – Entrada');
@@ -420,7 +514,8 @@
 
     $('fonteBadge').innerHTML = st.exemplo
       ? '<span class="text-amber-600 font-medium">Dados de exemplo</span>'
-      : `<span class="text-emerald-700 font-medium">Dados reais</span> (${filial.length} Filial · ${mEnt.length} entradas Matriz · ${new Set(mRev.map((r) => r.lote + r.data)).size} revisões)`;
+      : `<span class="text-emerald-700 font-medium">Dados reais</span> (${filial.length} Filial · ${mEnt.length} entradas Matriz · ${new Set(mRev.map((r) => r.lote + r.data)).size} revisões)` +
+        Object.entries(infoVinc).map(([k, i]) => ` · ${esc(FONTES_DEF.find((f) => f.key === k).titulo)} do arquivo do computador, salvo em ${new Date(i.mod).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`).join('');
     $('ultimaAtualizacao').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     if (erros.length) toast('Problema ao carregar: ' + erros.join(' | '), 9000);
     atualizarOpcoesFiltros();
@@ -908,11 +1003,12 @@
   }
 
   /* ---------------- modal de fontes ---------------- */
-  let arquivosPendentes = {};
+  let arquivosPendentes = {}, vinculosPendentes = {};
   function abrirFontes() {
     const fontes = lerFontes();
     const arquivos = lsGet(LS_ARQ, {});
     arquivosPendentes = { ...arquivos };
+    vinculosPendentes = { ...(st.vinculos || {}) };
     $('fontesForm').innerHTML = FONTES_DEF.map(({ key, titulo, desc }) => `
       <fieldset class="rounded-xl border border-slate-200 p-4" data-key="${key}">
         <legend class="px-1 text-sm font-semibold">${titulo} <span class="font-normal text-slate-400">· ${desc}</span></legend>
@@ -921,12 +1017,41 @@
           <div><label class="lbl">Nome da aba</label><input class="inp w-full f-aba" value="${esc(fontes[key].aba || '')}"/></div>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          ${podeVincular ? '<button type="button" class="btn-sec f-vinc">Vincular arquivo do computador</button>' : ''}
+          <span class="f-vinc-nome text-slate-500">${podeVincular ? '' : 'Para vincular um arquivo do computador (ex.: pasta do SharePoint sincronizada), use o Edge ou o Chrome no PC.'}</span>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-3 text-sm">
           <label class="btn-sec cursor-pointer">Enviar arquivo (.xlsx/.csv)<input type="file" accept=".xlsx,.xls,.csv" class="hidden f-arq"/></label>
           <span class="f-arq-nome text-slate-500"></span>
         </div>
-      </fieldset>`).join('');
+      </fieldset>`).join('') +
+      '<p class="text-xs text-slate-500">Ordem de uso: <b>arquivo vinculado</b> (relido do computador a cada abertura e no Atualizar) → arquivo enviado (cópia fixa) → link. ' +
+      'Arquivo vinculado e enviado valem só neste navegador.</p>';
     $('fontesForm').querySelectorAll('fieldset').forEach((fs) => {
       const key = fs.dataset.key;
+      const btnV = fs.querySelector('.f-vinc');
+      if (btnV) {
+        const mostrarV = () => {
+          const h = vinculosPendentes[key];
+          fs.querySelector('.f-vinc-nome').innerHTML = h
+            ? `Vinculado: <b class="text-slate-700">${esc(h.name)}</b> — lido direto do computador. <button type="button" class="text-rose-600 hover:underline f-desv">desvincular</button>`
+            : 'Nenhum arquivo vinculado';
+          const d = fs.querySelector('.f-desv');
+          if (d) d.onclick = () => { delete vinculosPendentes[key]; mostrarV(); };
+        };
+        btnV.addEventListener('click', async () => {
+          try {
+            const [h] = await window.showOpenFilePicker({
+              id: 'qc-' + key, multiple: false,
+              types: [{ description: 'Planilha', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.ms-excel': ['.xls'], 'text/csv': ['.csv'] } }],
+            });
+            await lerArquivo(await h.getFile(), fs.querySelector('.f-aba').value); // confere se dá para ler
+            vinculosPendentes[key] = h;
+            mostrarV();
+          } catch (err) { if (err.name !== 'AbortError') toast('Não foi possível vincular: ' + err.message, 7000); }
+        });
+        mostrarV();
+      }
       const mostrar = () => {
         const a = arquivosPendentes[key];
         fs.querySelector('.f-arq-nome').innerHTML = a
@@ -958,6 +1083,10 @@
     lsSet(LS_FONTES, salvo);
     if (!lsSet(LS_ARQ, arquivosPendentes)) toast('Arquivo grande demais para salvar no navegador — ele vale só até fechar a página.', 7000);
     st.arquivosSessao = { ...arquivosPendentes };
+    if (podeVincular) {
+      try { for (const { key } of FONTES_DEF) { if (vinculosPendentes[key]) await idb.set(key, vinculosPendentes[key]); else await idb.del(key); } }
+      catch (e) { toast('Não foi possível guardar o vínculo neste navegador: ' + e.message, 7000); }
+    }
     fecharFontes();
     await carregarDados();
   }
@@ -1049,7 +1178,8 @@
     $('pagNext').addEventListener('click', () => { st.pagina++; renderTabela(); });
     $('btnCsv').addEventListener('click', () => exportar('csv'));
     $('btnXlsx').addEventListener('click', () => exportar('xlsx'));
-    $('btnAtualizar').addEventListener('click', () => carregarDados().then(() => toast('Dados atualizados.')));
+    $('btnAtualizar').addEventListener('click', async () => { await pedirPermissoes(); await carregarDados(); toast('Dados atualizados.'); });
+    $('btnPermitirVinculo').addEventListener('click', async () => { await pedirPermissoes(); await carregarDados(); });
     $('btnFontes').addEventListener('click', abrirFontes);
     $('fecharModal').addEventListener('click', fecharFontes);
     $('modalFontes').addEventListener('click', (e) => { if (e.target.id === 'modalFontes') fecharFontes(); });
@@ -1059,6 +1189,7 @@
     });
     $('btnPadrao').addEventListener('click', async () => {
       try { localStorage.removeItem(LS_FONTES); localStorage.removeItem(LS_ARQ); } catch { /* ignore */ }
+      if (podeVincular) { try { await idb.clear(); } catch { /* ignore */ } }
       arquivosPendentes = {}; st.arquivosSessao = null; fecharFontes(); await carregarDados();
     });
     $('btnSair').addEventListener('click', () => { sessionStorage.removeItem(SS_SESSAO); location.reload(); });

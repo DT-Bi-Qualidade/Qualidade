@@ -8,7 +8,7 @@ App estático (HTML + Tailwind + Chart.js + PapaParse + SheetJS). Não precisa d
 - `config.js` – **senha de acesso** (perfil único "Qualidade") e **links padrão das fontes** (edite antes do deploy)
 
 ## Testar no computador
-Abra `index.html` no Chrome/Edge. Senha padrão: `qualidade@2026`.
+Abra `index.html` no Chrome/Edge. A senha de acesso é passada pela equipe de Qualidade.
 Sem fontes configuradas, o app usa dados de exemplo.
 
 ## Trocar senhas
@@ -16,12 +16,28 @@ No app, aperte F12 → Console → `gerarHash('nova-senha')` e cole o resultado 
 > É uma trava simples para a equipe, não uma segurança forte: qualquer pessoa com o link e conhecimento técnico consegue ver os dados. Não coloque informação sigilosa.
 
 ## Conectar os dados
-**Google Planilhas (Matriz)** – escolha uma das opções:
-1. *Arquivo → Compartilhar → Publicar na Web* → escolha a aba (Entrada / Revisão) → formato **CSV** → copie o link; ou
-2. Compartilhe a planilha como "Qualquer pessoa com o link (leitor)" e cole o link normal; o app usa o nome da aba.
+As duas planilhas (Filial e Matriz) estão no Google Planilhas e já configuradas em `config.js`.
 
-**Excel da Filial (aba "1.0")** – a forma mais prática é subir a planilha no Google Planilhas e fazer o mesmo acima.
-Também dá para enviar o .xlsx pelo botão **Fontes**, mas o arquivo enviado fica salvo só naquele navegador.
+**Como trocar ou adicionar um link:**
+1. Compartilhe a planilha como **"Qualquer pessoa com o link – Leitor"**.
+2. Abra a aba desejada e copie o link da barra do navegador (ele termina em `#gid=NÚMERO`).
+   Com o gid, o app lê exatamente aquela aba (necessário para abas com nome de número, como "1.0").
+   Sem o gid, o app procura a aba pelo nome em `aba`.
+3. Cole o link em `config.js`.
+
+Pode renomear as abas à vontade (o gid não muda). Se apagar e recriar uma aba, o gid muda e o link precisa ser atualizado.
+Datas em dia/mês (localidade Brasil) ou mês/dia (localidade EUA) são reconhecidas sozinhas.
+
+**Arquivo do computador (ex.: Excel do SharePoint sincronizado pelo OneDrive)** – em **Fontes → Vincular arquivo do computador**,
+escolha o arquivo uma vez (ex.: `daterrinhaalimentos.com.br\DT - QUALIDADE - DADOS FILIAL\00 - COLABORADORES\André\Controle de tapiocas alteradas Dashboard.xlsx`)
+e clique em **Salvar e carregar**. O site relê o arquivo a cada abertura e no **Atualizar**, sempre com a versão sincronizada.
+- Só no **Edge ou Chrome no computador** (não funciona no celular nem no Firefox/Safari).
+- Vale só naquele navegador/computador; cada pessoa que tiver a pasta sincronizada faz o vínculo uma vez.
+- Ao reabrir o site o navegador pode pedir autorização: clique em **Permitir leitura** (no Edge/Chrome dá para escolher "Permitir sempre").
+- O vínculo tem prioridade; quem não vinculou continua vendo os dados do link do Google.
+- Se a aba não tiver o nome configurado (ex.: "1.0" renomeada para "Registro"), o app acha sozinho a aba com as colunas Lote e Quantidade.
+
+Também dá para enviar um .xlsx/.csv pelo botão **Fontes** (cópia fixa, não atualiza) — fica salvo só naquele navegador.
 Links do OneDrive/SharePoint normalmente são bloqueados pelo navegador (CORS).
 
 Para toda a equipe ver as mesmas fontes, coloque os links em `config.js`. O botão **Fontes** muda só o navegador de quem mexeu.
