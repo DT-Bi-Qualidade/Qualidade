@@ -9,18 +9,17 @@
   const SS_SESSAO = 'qc_sessao';
   const POR_PAGINA = 25;
 
-  const STATUS = ['Na Filial', 'Enviado para fecularia', 'Entrada Matriz', 'Em revisão', 'Revisado', 'Liberado', 'Reprocesso', 'Descarte', 'Sem status'];
+  const STATUS = ['Na Filial', 'Entrada Matriz', 'Em revisão', 'Revisado', 'Liberado', 'Reprocesso', 'Envio fecularia', 'Sem status'];
   // Cores por categoria (paleta categórica validada, ordem fixa)
   const STATUS_COR = {
     'Na Filial': '#f2a600',
     'Enviado para matriz': '#257de0',
-    'Enviado para fecularia': '#6a4ce2',
     'Entrada Matriz': '#ee7fac',
     'Em revisão': '#00b894',
     'Revisado': '#64748b',
     'Liberado': '#008a17',
     'Reprocesso': '#f47230',
-    'Descarte': '#ec4647',
+    'Envio fecularia': '#6a4ce2', // Filial → fecularia + Descarte (fécula tipo B) da revisão da Matriz
     'Sem status': '#94a3b8',
   };
   // cores por tipo de alteração (evitam o azul/laranja usados para as plantas)
@@ -127,7 +126,7 @@
   function normStatusFilial(v) {
     const s = norm(v);
     if (!s) return ['Sem status', 'Sem status'];
-    if (s.includes('fecularia')) return ['Enviado para fecularia', 'Enviado para fecularia'];
+    if (s.includes('fecularia')) return ['Envio fecularia', 'Envio fecularia (Filial)'];
     if (s.includes('matriz')) return ['Enviado para matriz', 'Enviado para matriz'];
     if (s.includes('devol')) return ['Na Filial', 'Na Filial – Separado para devolução'];
     if (s.includes('filial') || s.includes('estoq')) return ['Na Filial', 'Na Filial – Ainda no estoque'];
@@ -319,10 +318,10 @@
         pessoas: parseNum(cel(r, ix.pessoas), us) || '',
       };
       if (!base.lote && !base.produto) return;
-      const partes = [['Liberado', parseNum(cel(r, ix.liberado), us)], ['Reprocesso', parseNum(cel(r, ix.reprocesso), us)], ['Descarte', parseNum(cel(r, ix.descarte), us)]];
+      const partes = [['Liberado', parseNum(cel(r, ix.liberado), us)], ['Reprocesso', parseNum(cel(r, ix.reprocesso), us)], ['Envio fecularia', parseNum(cel(r, ix.descarte), us)]];
       let algum = false;
       for (const [st, q] of partes) {
-        if (q > 0) { algum = true; out.push({ ...base, qtd: q, status: st, statusDet: `Revisão – ${st === 'Liberado' ? 'Liberado p/ estoque' : st === 'Reprocesso' ? 'Reprocesso (produção)' : 'Descarte (fécula B)'}` }); }
+        if (q > 0) { algum = true; out.push({ ...base, qtd: q, status: st, statusDet: `Revisão – ${st === 'Liberado' ? 'Liberado p/ estoque' : st === 'Reprocesso' ? 'Reprocesso (produção)' : 'Envio fecularia (descarte, fécula B)'}` }); }
       }
       const soma = parseNum(cel(r, ix.soma), us);
       if (!algum && soma > 0) out.push({ ...base, qtd: soma, status: 'Revisado', statusDet: 'Revisado (sem destino)' });
@@ -630,13 +629,13 @@
     const totFilial = sum(entradas.filter((r) => r.fonte === 'Filial'));
     const naFilial = f.filter((r) => r.fonte === 'Filial' && r.status === 'Na Filial');
     const naFilialEstoque = sum(naFilial.filter((r) => r.statusDet.includes('estoque')));
-    const fecularia = sum(f.filter((r) => r.fonte === 'Filial' && r.status === 'Enviado para fecularia'));
+    const fecFilial = sum(f.filter((r) => r.fonte === 'Filial' && r.status === 'Envio fecularia'));
     const mEnt = f.filter((r) => r.fonte === 'Matriz' && r.tipo === 'entrada');
     const rev = f.filter((r) => r.tipo === 'revisao');
     const revTot = sum(rev);
     const lib = sum(rev.filter((r) => r.status === 'Liberado'));
     const rep = sum(rev.filter((r) => r.status === 'Reprocesso'));
-    const desc = sum(rev.filter((r) => r.status === 'Descarte'));
+    const desc = sum(rev.filter((r) => r.status === 'Envio fecularia')); // descarte da revisão da Matriz
     const devol = sum(entradas.filter((r) => r.origem === 'Devolução'));
     // Para revisão = total que entrou na Matriz − total já revisado (no período/filtros)
     const pendente = Math.max(0, sum(mEnt) - revTot);
@@ -653,11 +652,12 @@
 
     $('kpis').innerHTML = [
       card('Total alterado', fmt(total), 'FD/CX', `Filial ${fmt(totFilial)} · Matriz ${fmt(total - totFilial)}`),
-      card('Ainda na Filial', fmt(sum(naFilial)), 'FD/CX', `No estoque ${fmt(naFilialEstoque)} · Separado p/ devolução ${fmt(sum(naFilial) - naFilialEstoque)}<br>Enviado p/ fecularia: ${fmt(fecularia)}`),
+      card('Ainda na Filial', fmt(sum(naFilial)), 'FD/CX', `No estoque ${fmt(naFilialEstoque)} · Separado p/ devolução ${fmt(sum(naFilial) - naFilialEstoque)}`),
       card('Entrada na Matriz', fmt(sum(mEnt)), 'FD/CX', `Para revisão: <b class="text-slate-700">${fmt(pendente)}</b> (entrada ${fmt(sum(mEnt))} − revisado ${fmt(revTot)})`),
       card('Revisado na Matriz', fmt(revTot), 'FD/CX', '', `
-        <div class="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex gap-[2px]">${seg(lib, STATUS_COR.Liberado)}${seg(rep, STATUS_COR.Reprocesso)}${seg(desc, STATUS_COR.Descarte)}</div>
-        <ul class="mt-2 space-y-1 text-xs text-slate-500">${linhaLeg('Liberado', lib, STATUS_COR.Liberado)}${linhaLeg('Reprocesso', rep, STATUS_COR.Reprocesso)}${linhaLeg('Descarte', desc, STATUS_COR.Descarte)}</ul>`),
+        <div class="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex gap-[2px]">${seg(lib, STATUS_COR.Liberado)}${seg(rep, STATUS_COR.Reprocesso)}${seg(desc, STATUS_COR['Envio fecularia'])}</div>
+        <ul class="mt-2 space-y-1 text-xs text-slate-500">${linhaLeg('Liberado', lib, STATUS_COR.Liberado)}${linhaLeg('Reprocesso', rep, STATUS_COR.Reprocesso)}${linhaLeg('Envio fecularia', desc, STATUS_COR['Envio fecularia'])}</ul>`),
+      card('Envio fecularia', fmt(fecFilial + desc), 'FD/CX', `Filial ${fmt(fecFilial)} · Matriz (descarte na revisão) ${fmt(desc)}`),
       card('Vindo de devolução', pct(devol, total), '', `${fmt(devol)} de ${fmt(total)} FD/CX alterados`),
     ].join('');
   }

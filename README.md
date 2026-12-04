@@ -47,9 +47,10 @@ Para toda a equipe ver as mesmas fontes, coloque os links em `config.js`. O bot�
 - Pallets da Filial com status **"Enviado para matriz" são ignorados**. Eles passam a contar quando a Matriz dá entrada. Não há cruzamento por lote, porque um pallet pode ter mais de um lote e o lote pode ser registrado diferente na Matriz.
 - **Total alterado** = entradas da Filial (sem os enviados para a Matriz) + entradas da Matriz.
 - **Ainda na Filial** = status "Na Filial – Ainda no estoque" + "Na Filial – Separado para devolução".
+- **Envio fecularia** = o que a Filial enviou para a fecularia + o **Descarte** (fécula tipo B) da aba Revisão da Matriz. É um indicador só, também no gráfico de status e no filtro.
 - **Entrada na Matriz** = soma da aba Entrada.
 - **Em revisão / Para revisão** = total de entrada na Matriz − total revisado (aba Revisão), considerando o período e os filtros. Não depende do lote.
-- **Revisado** = soma da aba Revisão (Liberado / Reprocesso / Descarte). Linhas de revisão herdam pelo lote a alteração, a origem e a planta (só para os filtros funcionarem nelas).
+- **Revisado** = soma da aba Revisão (Liberado / Reprocesso / Envio fecularia). Linhas de revisão herdam pelo lote a alteração, a origem e a planta (só para os filtros funcionarem nelas).
 - As colunas são localizadas pelo nome (sem diferença entre maiúsculas e minúsculas, com ou sem acento), e a linha de cabeçalho é a que tem "Lote".
 
 ## Deploy gratuito
