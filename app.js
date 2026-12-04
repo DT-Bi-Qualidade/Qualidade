@@ -127,8 +127,9 @@
     const s = norm(v);
     if (!s) return ['Sem status', 'Sem status'];
     if (s.includes('fecularia')) return ['Envio fecularia', 'Envio fecularia (Filial)'];
+    // "Separado para revisão da matriz" (antes "Separado para devolução") ainda está na Filial: testar antes de "matriz"
+    if (s.includes('separad') || s.includes('devol')) return ['Na Filial', 'Na Filial – Separado para revisão da Matriz'];
     if (s.includes('matriz')) return ['Enviado para matriz', 'Enviado para matriz'];
-    if (s.includes('devol')) return ['Na Filial', 'Na Filial – Separado para devolução'];
     if (s.includes('filial') || s.includes('estoq')) return ['Na Filial', 'Na Filial – Ainda no estoque'];
     return ['Sem status', String(v).trim()];
   }
@@ -629,16 +630,17 @@
     const totFilial = sum(entradas.filter((r) => r.fonte === 'Filial'));
     const naFilial = f.filter((r) => r.fonte === 'Filial' && r.status === 'Na Filial');
     const naFilialEstoque = sum(naFilial.filter((r) => r.statusDet.includes('estoque')));
-    const fecFilial = sum(f.filter((r) => r.fonte === 'Filial' && r.status === 'Envio fecularia'));
     const mEnt = f.filter((r) => r.fonte === 'Matriz' && r.tipo === 'entrada');
+    const entM = Math.round(sum(mEnt));
     const rev = f.filter((r) => r.tipo === 'revisao');
-    const revTot = sum(rev);
-    const lib = sum(rev.filter((r) => r.status === 'Liberado'));
-    const rep = sum(rev.filter((r) => r.status === 'Reprocesso'));
-    const desc = sum(rev.filter((r) => r.status === 'Envio fecularia')); // descarte da revisão da Matriz
+    // revisado arredondado para inteiro (0,5 ou mais sobe; abaixo de 0,5 desce)
+    const revTot = Math.round(sum(rev));
+    const lib = Math.round(sum(rev.filter((r) => r.status === 'Liberado')));
+    const rep = Math.round(sum(rev.filter((r) => r.status === 'Reprocesso')));
+    const desc = Math.round(sum(rev.filter((r) => r.status === 'Envio fecularia'))); // descarte da revisão da Matriz
     const devol = sum(entradas.filter((r) => r.origem === 'Devolução'));
     // Para revisão = total que entrou na Matriz − total já revisado (no período/filtros)
-    const pendente = Math.max(0, sum(mEnt) - revTot);
+    const pendente = Math.max(0, entM - revTot);
 
     const card = (titulo, valor, unidade, sub, extra = '') => `
       <div class="card p-4 flex flex-col">
@@ -652,12 +654,11 @@
 
     $('kpis').innerHTML = [
       card('Total alterado', fmt(total), 'FD/CX', `Filial ${fmt(totFilial)} · Matriz ${fmt(total - totFilial)}`),
-      card('Ainda na Filial', fmt(sum(naFilial)), 'FD/CX', `No estoque ${fmt(naFilialEstoque)} · Separado p/ devolução ${fmt(sum(naFilial) - naFilialEstoque)}`),
-      card('Entrada na Matriz', fmt(sum(mEnt)), 'FD/CX', `Para revisão: <b class="text-slate-700">${fmt(pendente)}</b> (entrada ${fmt(sum(mEnt))} − revisado ${fmt(revTot)})`),
+      card('Ainda na Filial', fmt(sum(naFilial)), 'FD/CX', `No estoque ${fmt(naFilialEstoque)} · Separado p/ revisão da Matriz ${fmt(sum(naFilial) - naFilialEstoque)}`),
+      card('Para revisão na Matriz', fmt(pendente), 'FD/CX', `Entrada na Matriz: <b class="text-slate-700">${fmt(entM)}</b> FD/CX<br>Revisado: ${fmt(revTot)} FD/CX`),
       card('Revisado na Matriz', fmt(revTot), 'FD/CX', '', `
         <div class="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex gap-[2px]">${seg(lib, STATUS_COR.Liberado)}${seg(rep, STATUS_COR.Reprocesso)}${seg(desc, STATUS_COR['Envio fecularia'])}</div>
         <ul class="mt-2 space-y-1 text-xs text-slate-500">${linhaLeg('Liberado', lib, STATUS_COR.Liberado)}${linhaLeg('Reprocesso', rep, STATUS_COR.Reprocesso)}${linhaLeg('Envio fecularia', desc, STATUS_COR['Envio fecularia'])}</ul>`),
-      card('Envio fecularia', fmt(fecFilial + desc), 'FD/CX', `Filial ${fmt(fecFilial)} · Matriz (descarte na revisão) ${fmt(desc)}`),
       card('Vindo de devolução', pct(devol, total), '', `${fmt(devol)} de ${fmt(total)} FD/CX alterados`),
     ].join('');
   }

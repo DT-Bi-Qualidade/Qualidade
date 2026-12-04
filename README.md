@@ -46,11 +46,11 @@ Para toda a equipe ver as mesmas fontes, coloque os links em `config.js`. O bot�
 - **Histórico de tapioca alterada**: tabelas por planta produtora (Matriz e Filial) e por ano, com a soma de FD/CX de cada **mês de fabricação** e o total do ano. Considera as entradas (Filial + Matriz) e respeita os filtros do painel. Começa em 2024 (ajustável em `config.js`, campo `historicoAPartirDe`); anos novos aparecem sozinhos e cada planta só mostra os anos em que teve alteração. A barrinha colorida de cada mês mostra a divisão por tipo de alteração (Cor, Vazamento, Estufado, Odor, Cor/Vazamento e Outros); clicando no mês (ou no Total do ano) abrem as quantidades e % de cada tipo, e "Abrir todos os meses" abre tudo de uma vez. Os botões **Baixar JPEG / PDF** salvam o histórico como está na tela (com os meses abertos, a data de geração e os filtros ativos); o PDF sai em A4 deitado, com quantas páginas forem necessárias. Linhas fabricadas antes disso, sem data de fabricação válida ou sem planta informada ficam fora (o total aparece embaixo, com um botão para ver na tabela as linhas sem data de fabricação válida).
 - Pallets da Filial com status **"Enviado para matriz" são ignorados**. Eles passam a contar quando a Matriz dá entrada. Não há cruzamento por lote, porque um pallet pode ter mais de um lote e o lote pode ser registrado diferente na Matriz.
 - **Total alterado** = entradas da Filial (sem os enviados para a Matriz) + entradas da Matriz.
-- **Ainda na Filial** = status "Na Filial – Ainda no estoque" + "Na Filial – Separado para devolução".
-- **Envio fecularia** = o que a Filial enviou para a fecularia + o **Descarte** (fécula tipo B) da aba Revisão da Matriz. É um indicador só, também no gráfico de status e no filtro.
+- **Ainda na Filial** = status "Ainda no estoque" + "Separado para revisão da Matriz" (o texto antigo "Separado para devolução" também é aceito).
+- **Envio fecularia** = o que a Filial enviou para a fecularia + o **Descarte** (fécula tipo B) da aba Revisão da Matriz; aparece como uma fatia só no gráfico "Distribuição por status / destino" e no filtro.
 - **Entrada na Matriz** = soma da aba Entrada.
-- **Em revisão / Para revisão** = total de entrada na Matriz − total revisado (aba Revisão), considerando o período e os filtros. Não depende do lote.
-- **Revisado** = soma da aba Revisão (Liberado / Reprocesso / Envio fecularia). Linhas de revisão herdam pelo lote a alteração, a origem e a planta (só para os filtros funcionarem nelas).
+- **Para revisão na Matriz** (número grande do card; a entrada fica embaixo) = total de entrada na Matriz − total revisado (aba Revisão), considerando o período e os filtros. Não depende do lote.
+- **Revisado** = soma da aba Revisão (Liberado / Reprocesso / Envio fecularia), arredondada para número inteiro (0,5 ou mais sobe, abaixo desce). Linhas de revisão herdam pelo lote a alteração, a origem e a planta (só para os filtros funcionarem nelas).
 - As colunas são localizadas pelo nome (sem diferença entre maiúsculas e minúsculas, com ou sem acento), e a linha de cabeçalho é a que tem "Lote".
 
 ## Deploy gratuito
