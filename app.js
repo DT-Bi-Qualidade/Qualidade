@@ -523,6 +523,18 @@
         ' do seu computador, o navegador precisa da sua autorização.' + (pendentes.some((p) => brutos[FONTES_DEF.find((f) => f.titulo === p.titulo).key]) ? ' Enquanto isso, mostrando os dados do link.' : '');
       av.classList.remove('hidden');
     } else av.classList.add('hidden');
+    // produção mensal (aba "Produzido Mês" da planilha da Filial, sincronizada em dados/produzido.csv)
+    st.producao = {};
+    if (!st.exemplo && CFG.producao) {
+      try {
+        const r = await fetch(CFG.producao + (CFG.producao.includes('?') ? '&' : '?') + 'v=' + Date.now(), { cache: 'no-store' });
+        if (r.ok) (await r.text()).split(/\r?\n/).slice(1).forEach((l) => {
+          const [pl, y, m, q] = l.split(',');
+          const v = parseFloat(q);
+          if (pl && +y && +m && v > 0) ((st.producao[pl.trim()] ||= {})[+y] ||= {})[+m] = v;
+        });
+      } catch { /* opcional: sem produção, o histórico mostra só o alterado */ }
+    }
     const proc = (fn, aoa, titulo) => { if (!aoa) return []; try { return fn(aoa); } catch (e) { erros.push(`${titulo}: ${e.message}`); return []; } };
     const filial = proc(processarFilial, brutos.filial, 'Filial');
     const mEnt = proc(processarMatrizEntrada, brutos.matrizEntrada, 'Matriz – Entrada');
@@ -807,10 +819,11 @@
       return 'background:linear-gradient(to left,' + stops.join(',') + ',transparent ' + acc.toFixed(2) + '%) no-repeat right bottom / 100% 4px';
     };
     const dica = (o) => (o && o.t ? Object.entries(o.p).sort((x, y) => y[1] - x[1]).map(([t, v]) => t + ': ' + fmt(v) + ' (' + pct(v, o.t) + ')').join('\n') : '');
-    const detalhe = (o, k, cls) => Object.entries(o.p).sort((x, y) => y[1] - x[1]).map(([t, v]) =>
+    const pctProd = (a, b) => (b ? ((a / b) * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%' : '—');
+    const detalhe = (o, k, cls, extra = 0) => Object.entries(o.p).sort((x, y) => y[1] - x[1]).map(([t, v]) =>
       '<tr data-pai="' + k + '" class="' + cls + ' bg-slate-50 text-[12px] text-slate-600' + (st.histAbertos.has(k) ? '' : ' hidden') + '">' +
       '<td class="py-0.5 pl-5 pr-2"><span class="inline-flex items-center gap-1.5 min-w-0"><i class="w-2 h-2 rounded-sm inline-block shrink-0" style="background:' + corTipo(t) + '"></i><span>' + esc(t) + '</span></span></td>' +
-      '<td class="py-0.5 pl-2 text-right tabular-nums whitespace-nowrap">' + fmt(v) + ' <span class="text-slate-400">· ' + pct(v, o.t) + '</span></td></tr>').join('');
+      '<td class="py-0.5 pl-2 text-right tabular-nums whitespace-nowrap">' + fmt(v) + ' <span class="text-slate-400">· ' + pct(v, o.t) + '</span></td>' + (extra ? '<td colspan="' + extra + '"></td>' : '') + '</tr>').join('');
     const seta = (k) => '<svg class="hist-seta inline w-3 h-3 mr-1 text-slate-400 transition-transform' + (st.histAbertos.has(k) ? ' rotate-90' : '') + '" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 5l6 5-6 5z"/></svg>';
     const cor = { Matriz: COR_SERIE[1], Filial: COR_SERIE[0] };
     st.histChaves = [];
@@ -823,23 +836,31 @@
       const tabelas = anosPlanta.length ? anosPlanta.map((y) => {
         const meses = Object.keys(dados[y]).map(Number).filter((m) => m > 0);
         const ultimo = y < anoAtual ? 12 : y === anoAtual ? Math.max(mesAtual, ...meses) : Math.max(...meses);
+        const prod = ((st.producao || {})[planta] || {})[y] || {};
+        const temProd = Object.keys(prod).length > 0, extra = temProd ? 2 : 0;
+        const celProd = (alt, p, cls) => temProd ? '<td class="py-1 pl-2 text-right tabular-nums ' + (p ? 'text-slate-600' : 'text-slate-300') + ' ' + cls + '">' + (p ? fmt(p) : '—') + '</td>' +
+          '<td class="py-1 pl-2 text-right tabular-nums whitespace-nowrap ' + (p ? 'text-slate-900' : 'text-slate-300') + ' ' + cls + '">' + pctProd(alt, p) + '</td>' : '';
+        let prodTot = 0, altComProd = 0;
         const linhas = [];
         for (let m = 1; m <= ultimo; m++) {
           const o = dados[y][m], v = o ? o.t : 0, k = planta + '|' + y + '|' + m;
+          if (prod[m]) { prodTot += prod[m]; altComProd += v; }
           if (v) st.histChaves.push(k);
           linhas.push('<tr' + (v ? ' data-k="' + k + '" title="' + esc(dica(o)) + '" class="border-b border-slate-100 cursor-pointer hover:bg-slate-50"' : ' class="border-b border-slate-100"') + '>' +
             '<td class="py-1 pr-2 text-slate-600 whitespace-nowrap">' + (v ? seta(k) : '<span class="inline-block w-3 mr-1"></span>') + MESES[m - 1] + '</td>' +
-            '<td class="py-1 pl-2 text-right tabular-nums ' + (v ? 'text-slate-900' : 'text-slate-300') + '" style="' + barra(o, maxMes) + '">' + fmt(v) + '</td></tr>' +
-            (v ? detalhe(o, k, '') : ''));
+            '<td class="py-1 pl-2 text-right tabular-nums ' + (v ? 'text-slate-900' : 'text-slate-300') + '" style="' + barra(o, maxMes) + '">' + fmt(v) + '</td>' + celProd(v, prod[m], '') + '</tr>' +
+            (v ? detalhe(o, k, '', extra) : ''));
         }
         const oa = dados[y][0], ka = planta + '|' + y + '|0';
         st.histChaves.push(ka);
         return '<div class="min-w-0">' +
           '<h5 class="font-semibold text-sm mb-1">' + y + '</h5>' +
-          '<table class="w-full text-[13px]"><thead><tr class="text-xs text-slate-500 border-b border-slate-200"><th class="text-left font-medium py-1">Mês</th><th class="text-right font-medium py-1">Soma de Quantidade (FD/CX)</th></tr></thead>' +
+          '<table class="w-full text-[13px]"><thead><tr class="text-xs text-slate-500 border-b border-slate-200"><th class="text-left font-medium py-1">Mês</th><th class="text-right font-medium py-1">Alterado (FD/CX)</th>' +
+            (temProd ? '<th class="text-right font-medium py-1 pl-2">Produzido</th><th class="text-right font-medium py-1 pl-2" title="Alterado ÷ produzido no mês">% alterado</th>' : '') + '</tr></thead>' +
           '<tbody>' + linhas.join('') + '</tbody>' +
-          '<tfoot><tr data-k="' + ka + '" title="' + esc(dica(oa)) + '" class="border-t-2 border-slate-300 font-semibold cursor-pointer hover:bg-slate-50"><td class="py-1.5 whitespace-nowrap">' + seta(ka) + 'Total</td><td class="py-1.5 text-right tabular-nums">' + fmt(oa.t) + '</td></tr>' +
-          detalhe(oa, ka, 'font-normal') + '</tfoot></table></div>';
+          '<tfoot><tr data-k="' + ka + '" title="' + esc(dica(oa)) + '" class="border-t-2 border-slate-300 font-semibold cursor-pointer hover:bg-slate-50"><td class="py-1.5 whitespace-nowrap">' + seta(ka) + 'Total</td><td class="py-1.5 text-right tabular-nums">' + fmt(oa.t) + '</td>' +
+          (temProd ? '<td class="py-1.5 pl-2 text-right tabular-nums">' + fmt(prodTot) + '</td><td class="py-1.5 pl-2 text-right tabular-nums whitespace-nowrap" title="' + esc('Alterado nos meses com produção lançada (' + fmt(altComProd) + ' FD/CX) ÷ produzido') + '">' + pctProd(altComProd, prodTot) + '</td>' : '') + '</tr>' +
+          detalhe(oa, ka, 'font-normal', extra) + '</tfoot></table></div>';
       }).join('') : '<p class="text-sm text-slate-400">Sem alteração registrada para os filtros atuais.</p>';
       return '<div>' +
         '<div class="flex items-baseline gap-2 border-b border-slate-200 pb-1 mb-3"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:' + cor[planta] + '"></i>' +

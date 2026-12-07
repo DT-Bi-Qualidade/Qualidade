@@ -14,6 +14,10 @@ window.APP_CONFIG = {
   // Anos novos (2027, 2028...) aparecem sozinhos assim que houver lançamento com fabricação nesse ano.
   historicoAPartirDe: 2024,
 
+  // Produção mensal (FD/CX) para o "% alterado" do histórico. Vem da aba "Produzido Mês" da planilha
+  // da Filial, gravada pela sincronização do PC. Deixe '' para esconder as colunas de produção.
+  producao: 'dados/produzido.csv',
+
   // Fontes padrão para toda a equipe. Aceita:
   //  - link "Publicar na Web" em CSV do Google Planilhas (…/pub?gid=…&output=csv)
   //  - link normal da planilha compartilhada como "Qualquer pessoa com o link".
