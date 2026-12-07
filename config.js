@@ -22,8 +22,13 @@ window.APP_CONFIG = {
   //  - link direto para um arquivo .csv ou .xlsx que permita acesso (CORS)
   // Deixe vazio ('') para começar com os dados de exemplo.
   // Datas em dia/mês ou mês/dia (planilha em localidade EUA) são reconhecidas sozinhas.
+  // Aumente este número quando mudar os links abaixo: navegadores que salvaram outros links em "Fontes" voltam a usar estes.
+  versaoFontes: 2,
   fontes: {
-    filial:        { url: 'https://docs.google.com/spreadsheets/d/1UfenRxJJeNeokhCjGKSLwX8hGHXAr5hnuc7k3GhPV7c/edit#gid=1276356310', aba: '1.0' },
+    // Filial: arquivo publicado junto do site pela sincronização do Excel do SharePoint
+    // (tarefa "Qualidade - sincronizar Filial", a cada 15 min, no PC da Qualidade).
+    // Cópia antiga no Google: https://docs.google.com/spreadsheets/d/1UfenRxJJeNeokhCjGKSLwX8hGHXAr5hnuc7k3GhPV7c/edit#gid=1276356310
+    filial:        { url: 'dados/filial.csv', aba: 'Registro' },
     matrizEntrada: { url: 'https://docs.google.com/spreadsheets/d/1KnbIsTKnVZCXIdwj4rOff8gmuUkdwhDV09CQSZBm-Xo/edit#gid=0', aba: 'Entrada' },
     matrizRevisao: { url: 'https://docs.google.com/spreadsheets/d/1KnbIsTKnVZCXIdwj4rOff8gmuUkdwhDV09CQSZBm-Xo/edit#gid=1758816802', aba: 'Revisão' },
   },

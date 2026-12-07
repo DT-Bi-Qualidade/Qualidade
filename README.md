@@ -2,6 +2,17 @@
 
 App estático (HTML + Tailwind + Chart.js + PapaParse + SheetJS). Não precisa de build nem servidor.
 
+## Sincronização da Filial (Excel do SharePoint → site)
+O Excel da Filial fica no SharePoint (privado), que navegadores e celulares não conseguem ler. Por isso, no PC da Qualidade:
+- a tarefa agendada do Windows **"Qualidade - sincronizar Filial"** roda a cada 15 minutos (escondida);
+- ela executa `C:UsersDaterrinha7Qualidade-syncsincronizar-filial.js`, que lê o Excel sincronizado pelo OneDrive e grava `dados/filial.csv` + `dados/filial-info.json` no repositório `C:UsersDaterrinha7Qualidade`;
+- só envia para o GitHub quando os dados mudam; o GitHub Pages publica em ~1 minuto.
+- Log: `C:UsersDaterrinha7Qualidade-syncsincronizar-filial.log`.
+
+O topo do site mostra "Filial via SharePoint (Excel salvo em …)" e a última entrada. Se o PC ficar desligado, o site continua mostrando o último dado sincronizado.
+Para sincronizar na hora: rode `node C:UsersDaterrinha7Qualidade-syncsincronizar-filial.js`.
+Os dados da Filial ficam visíveis no repositório público do GitHub.
+
 ## Arquivos
 - `index.html` – telas (login, dashboard, modal de fontes)
 - `app.js` – leitura das planilhas, consolidação, filtros, KPIs, gráficos, tabela, exportação

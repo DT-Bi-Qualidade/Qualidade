@@ -203,7 +203,9 @@
   async function buscarUrl(url, aba) {
     let resp;
     try {
-      resp = await fetch(urlParaCsv(url, aba), { cache: 'no-store' });
+      let alvo = urlParaCsv(url, aba);
+      if (!/^https?:/i.test(alvo)) alvo += (alvo.includes('?') ? '&' : '?') + 'v=' + Date.now(); // arquivo do próprio site: evita cache
+      resp = await fetch(alvo, { cache: 'no-store' });
     } catch (e) {
       if (/sharepoint\.com|onedrive|1drv\.ms|office\.com|live\.com/i.test(url)) {
         throw new Error('links do SharePoint/OneDrive/Office 365 são privados e o navegador bloqueia a leitura pelo site. Em Fontes, apague esse link e use "Vincular arquivo do computador" (escolha o Excel na pasta sincronizada do SharePoint).');
@@ -426,7 +428,9 @@
   };
 
   function lerFontes() {
-    const salvo = lsGet(LS_FONTES, {});
+    let salvo = lsGet(LS_FONTES, {});
+    // config.js mudou as fontes padrão (versaoFontes): descarta links antigos salvos neste navegador
+    if ((salvo.versao || 0) !== (CFG.versaoFontes || 0)) salvo = { usarExemplo: salvo.usarExemplo };
     const f = {};
     FONTES_DEF.forEach(({ key }) => { f[key] = { ...CFG.fontes[key], ...(salvo[key] || {}) }; });
     f.usarExemplo = !!salvo.usarExemplo;
@@ -488,6 +492,7 @@
     const algumaConfigurada = FONTES_DEF.some(({ key }) => st.vinculos[key] || arquivos[key] || (fontes[key].url || '').trim());
     st.exemplo = fontes.usarExemplo || !algumaConfigurada;
     const brutos = {}, erros = [], infoVinc = {}, pendentes = [];
+    let infoSync = null; // dados/filial-info.json (sincronização do Excel do SharePoint)
     $('btnAtualizar').disabled = true;
     if (st.exemplo) Object.assign(brutos, gerarExemplo());
     else {
@@ -502,7 +507,12 @@
         }
         try { // 2º: arquivo enviado · 3º: link
           if (arquivos[key]) brutos[key] = arquivos[key].aoa;
-          else if ((fontes[key].url || '').trim()) brutos[key] = await buscarUrl(fontes[key].url, fontes[key].aba);
+          else if ((fontes[key].url || '').trim()) {
+            brutos[key] = await buscarUrl(fontes[key].url, fontes[key].aba);
+            if (key === 'filial' && !/^https?:/i.test(fontes[key].url)) {
+              try { const r = await fetch(fontes[key].url.replace(/[^/]*$/, 'filial-info.json') + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) infoSync = await r.json(); } catch { /* opcional */ }
+            }
+          }
         } catch (e) { erros.push(`${titulo}: ${e.message}`); brutos[key] = null; }
       }));
     }
@@ -526,7 +536,10 @@
         // de onde veio a Filial e até quando vai: deixa claro quando um navegador está com dado parado
         (() => {
           const ult = filial.map((r) => r.data).filter(isIso).sort().pop();
-          const origem = infoVinc.filial ? 'arquivo do computador' : arquivos.filial ? 'arquivo enviado' : 'Google Planilhas';
+          const fUrl = (fontes.filial.url || '').trim();
+          const dh = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+          const origem = infoVinc.filial ? 'arquivo do computador' : arquivos.filial ? 'arquivo enviado' : /docs.google.com/.test(fUrl) ? 'Google Planilhas'
+            : infoSync ? 'SharePoint (Excel salvo em ' + dh(infoSync.excelModificadoEm) + ')' : 'link configurado';
           return `<br class="sm:hidden"><span class="sm:ml-1">· Filial via <b>${origem}</b>${ult ? `, última entrada <b>${fmtData(ult)}</b>` : ''}</span>`;
         })();
     $('ultimaAtualizacao').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -1094,6 +1107,7 @@
       salvo[fs.dataset.key] = { url: fs.querySelector('.f-url').value.trim(), aba: fs.querySelector('.f-aba').value.trim() };
     });
     salvo.usarExemplo = false;
+    salvo.versao = CFG.versaoFontes || 0;
     lsSet(LS_FONTES, salvo);
     if (!lsSet(LS_ARQ, arquivosPendentes)) toast('Arquivo grande demais para salvar no navegador — ele vale só até fechar a página.', 7000);
     st.arquivosSessao = { ...arquivosPendentes };
