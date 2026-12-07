@@ -126,7 +126,7 @@
   function normStatusFilial(v) {
     const s = norm(v);
     if (!s) return ['Sem status', 'Sem status'];
-    if (s.includes('fecularia')) return ['Envio fecularia', 'Envio fecularia (Filial)'];
+    if (s.includes('fecul')) return ['Envio fecularia', 'Envio fecularia (Filial)']; // aceita erros de digitação como "Feculaira"
     // "Separado para revisão da matriz" (antes "Separado para devolução") ainda está na Filial: testar antes de "matriz"
     if (s.includes('separad') || s.includes('devol')) return ['Na Filial', 'Na Filial – Separado para revisão da Matriz'];
     if (s.includes('matriz')) return ['Enviado para matriz', 'Enviado para matriz'];
@@ -523,7 +523,12 @@
     $('fonteBadge').innerHTML = st.exemplo
       ? '<span class="text-amber-600 font-medium">Dados de exemplo</span>'
       : `<span class="text-emerald-700 font-medium">Dados reais</span> (${filial.length} Filial · ${mEnt.length} entradas Matriz · ${new Set(mRev.map((r) => r.lote + r.data)).size} revisões)` +
-        Object.entries(infoVinc).map(([k, i]) => ` · ${esc(FONTES_DEF.find((f) => f.key === k).titulo)} do arquivo do computador, salvo em ${new Date(i.mod).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`).join('');
+        // de onde veio a Filial e até quando vai: deixa claro quando um navegador está com dado parado
+        (() => {
+          const ult = filial.map((r) => r.data).filter(isIso).sort().pop();
+          const origem = infoVinc.filial ? 'arquivo do computador' : arquivos.filial ? 'arquivo enviado' : 'Google Planilhas';
+          return `<br class="sm:hidden"><span class="sm:ml-1">· Filial via <b>${origem}</b>${ult ? `, última entrada <b>${fmtData(ult)}</b>` : ''}</span>`;
+        })();
     $('ultimaAtualizacao').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     if (erros.length) toast('Problema ao carregar: ' + erros.join(' | '), 9000);
     atualizarOpcoesFiltros();
