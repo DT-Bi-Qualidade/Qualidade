@@ -60,8 +60,8 @@ Para toda a equipe ver as mesmas fontes, coloque os links em `config.js`. O bot�
 - **Ainda na Filial** = status "Ainda no estoque" + "Separado para revisão da Matriz" (o texto antigo "Separado para devolução" também é aceito).
 - **Envio fecularia** = o que a Filial enviou para a fecularia + o **Descarte** (fécula tipo B) da aba Revisão da Matriz; aparece como uma fatia só no gráfico "Distribuição por status / destino" e no filtro.
 - **Entrada na Matriz** = soma da aba Entrada.
-- **Para revisão na Matriz** (número grande do card; a entrada fica embaixo) = total de entrada na Matriz − total revisado (aba Revisão), considerando o período e os filtros. Não depende do lote.
-- **Revisado** = soma da aba Revisão (Liberado / Reprocesso / Envio fecularia), arredondada para número inteiro (0,5 ou mais sobe, abaixo desce). Linhas de revisão herdam pelo lote a alteração, a origem e a planta (só para os filtros funcionarem nelas).
+- **Para revisão na Matriz** (número grande do card; a entrada fica embaixo) = total de entrada na Matriz − total revisado na Matriz (aba Revisão, sem a fecularia da Filial), considerando o período e os filtros. Não depende do lote.
+- **Total revisado** = soma da aba Revisão da Matriz (Liberado / Reprocesso / Descarte) + o que a Filial enviou direto para a fecularia. No card, **Envio fecularia** = Filial → fecularia + Descarte da Matriz (as duas partes aparecem embaixo). Assim, Ainda na Filial + Para revisão na Matriz + Total revisado = Total alterado. Valores arredondados para número inteiro (0,5 ou mais sobe, abaixo desce). Linhas de revisão herdam pelo lote a alteração, a origem e a planta (só para os filtros funcionarem nelas).
 - As colunas são localizadas pelo nome (sem diferença entre maiúsculas e minúsculas, com ou sem acento), e a linha de cabeçalho é a que tem "Lote".
 
 ## Deploy gratuito

@@ -668,6 +668,10 @@
     const lib = Math.round(sum(rev.filter((r) => r.status === 'Liberado')));
     const rep = Math.round(sum(rev.filter((r) => r.status === 'Reprocesso')));
     const desc = Math.round(sum(rev.filter((r) => r.status === 'Envio fecularia'))); // descarte da revisão da Matriz
+    const fecFilial = Math.round(sum(entradas.filter((r) => r.fonte === 'Filial' && r.status === 'Envio fecularia'))); // Filial → fecularia direto
+    const fecTot = desc + fecFilial;
+    // Total revisado = revisado na Matriz + o que a Filial mandou direto para a fecularia
+    const revGeral = revTot + fecFilial;
     const devol = sum(entradas.filter((r) => r.origem === 'Devolução'));
     // Para revisão = total que entrou na Matriz − total já revisado (no período/filtros)
     const pendente = Math.max(0, entM - revTot);
@@ -679,16 +683,16 @@
         ${extra}
         <p class="mt-auto pt-2 text-xs text-slate-500 leading-relaxed">${sub}</p>
       </div>`;
-    const seg = (v, cor) => (revTot && v ? `<span style="width:${(v / revTot) * 100}%;background:${cor}" class="h-full"></span>` : '');
-    const linhaLeg = (nome, v, cor) => `<li class="flex items-center gap-1.5"><i style="background:${cor}" class="w-2 h-2 rounded-full"></i>${nome}<span class="ml-auto tabular-nums text-slate-700 font-medium">${fmt(v)}</span><span class="w-12 text-right tabular-nums">${pct(v, revTot)}</span></li>`;
+    const seg = (v, cor) => (revGeral && v ? `<span style="width:${(v / revGeral) * 100}%;background:${cor}" class="h-full"></span>` : '');
+    const linhaLeg = (nome, v, cor) => `<li class="flex items-center gap-1.5"><i style="background:${cor}" class="w-2 h-2 rounded-full"></i>${nome}<span class="ml-auto tabular-nums text-slate-700 font-medium">${fmt(v)}</span><span class="w-12 text-right tabular-nums">${pct(v, revGeral)}</span></li>`;
 
     $('kpis').innerHTML = [
       card('Total alterado', fmt(total), 'FD/CX', `Filial ${fmt(totFilial)} · Matriz ${fmt(total - totFilial)}`),
       card('Ainda na Filial', fmt(sum(naFilial)), 'FD/CX', `No estoque ${fmt(naFilialEstoque)} · Separado p/ revisão da Matriz ${fmt(sum(naFilial) - naFilialEstoque)}`),
-      card('Para revisão na Matriz', fmt(pendente), 'FD/CX', `Entrada na Matriz: <b class="text-slate-700">${fmt(entM)}</b> FD/CX<br>Revisado: ${fmt(revTot)} FD/CX`),
-      card('Revisado na Matriz', fmt(revTot), 'FD/CX', '', `
-        <div class="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex gap-[2px]">${seg(lib, STATUS_COR.Liberado)}${seg(rep, STATUS_COR.Reprocesso)}${seg(desc, STATUS_COR['Envio fecularia'])}</div>
-        <ul class="mt-2 space-y-1 text-xs text-slate-500">${linhaLeg('Liberado', lib, STATUS_COR.Liberado)}${linhaLeg('Reprocesso', rep, STATUS_COR.Reprocesso)}${linhaLeg('Envio fecularia', desc, STATUS_COR['Envio fecularia'])}</ul>`),
+      card('Para revisão na Matriz', fmt(pendente), 'FD/CX', `Entrada na Matriz: <b class="text-slate-700">${fmt(entM)}</b> FD/CX<br>Revisado na Matriz: ${fmt(revTot)} FD/CX`),
+      card('Total revisado', fmt(revGeral), 'FD/CX', `Envio fecularia: Filial ${fmt(fecFilial)} · Matriz ${fmt(desc)}`, `
+        <div class="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex gap-[2px]">${seg(lib, STATUS_COR.Liberado)}${seg(rep, STATUS_COR.Reprocesso)}${seg(fecTot, STATUS_COR['Envio fecularia'])}</div>
+        <ul class="mt-2 space-y-1 text-xs text-slate-500">${linhaLeg('Liberado', lib, STATUS_COR.Liberado)}${linhaLeg('Reprocesso', rep, STATUS_COR.Reprocesso)}${linhaLeg('Envio fecularia', fecTot, STATUS_COR['Envio fecularia'])}</ul>`),
       card('Vindo de devolução', pct(devol, total), '', `${fmt(devol)} de ${fmt(total)} FD/CX alterados`),
     ].join('');
   }
