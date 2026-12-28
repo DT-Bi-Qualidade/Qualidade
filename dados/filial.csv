@@ -432,3 +432,6 @@ Data de entrada,Motivo 1  (De onde veio),Marca,Lote,Fabricação,Quantidade (FD/
 2026-12-19,Devolução,Public 1Kg,M494/26,2026-08-06,39,Matriz,Vazamento,Separado para revisão da matriz,,,
 2026-12-21,Estoque,Da Terrinha 1Kg,F213/26,2026-11-26,50,Filial,Vazamento,Ainda no estoque *,,,
 2026-12-21,Estoque,Da Terrinha 1Kg,F219/26,2026-12-02,60,Filial,Vazamento,Ainda no estoque *,,,
+2026-12-24,Devolução,Da Terrinha 1Kg,F205/26,2026-11-18,60,Filial,Cor,Separado para revisão da matriz,,,
+2026-12-24,Devolução,Da Terrinha 1Kg,F238/26,2026-12-18,120,Filial,Cor,Ainda no estoque *,,,
+2026-12-24,Devolução,Da Terrinha 1Kg,F239/26,2026-12-19,113,Filial,Cor,Separado para revisão da matriz,,,
