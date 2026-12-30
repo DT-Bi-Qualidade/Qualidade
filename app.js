@@ -1268,9 +1268,31 @@
     carregarDados();
   }
 
+  // Entrada automática pelo SGQ: #sgq=<código de uso único>, conferido no servidor do SGQ
+  async function entrarPeloSgq() {
+    const m = /[#&]sgq=([\w-]+)/.exec(location.hash);
+    if (!m) return false;
+    history.replaceState(null, '', location.pathname + location.search); // o código sai da barra de endereço
+    if (!CFG.sgq) return false;
+    $('loginErro').textContent = 'Entrando pelo SGQ…';
+    try {
+      const r = await fetch(CFG.sgq.replace(/\/+$/, '') + '/api/tapiocas/validar', { method: 'POST', body: m[1], headers: { 'Content-Type': 'text/plain' } });
+      const ok = r.ok && (await r.json()).ok;
+      if (!ok) { $('loginErro').textContent = 'O acesso pelo SGQ expirou. Abra de novo pelo SGQ ou digite a senha.'; return false; }
+    } catch {
+      $('loginErro').textContent = 'Não foi possível confirmar o acesso pelo SGQ. Digite a senha.'; return false;
+    }
+    const perfil = Object.keys(CFG.perfis)[0];
+    sessionStorage.setItem(SS_SESSAO, perfil);
+    $('loginErro').textContent = '';
+    entrar(perfil);
+    return true;
+  }
+
   initLogin();
   const sessao = sessionStorage.getItem(SS_SESSAO);
-  if (sessao && CFG.perfis[sessao]) entrar(sessao);
+  if (sessao && CFG.perfis[sessao]) { entrar(sessao); history.replaceState(null, '', location.pathname + location.search); }
+  else entrarPeloSgq();
 
   // exposto para testes
   window.__qc = { capturarHistorico, baixarHistorico, gerarExemplo, processarFilial, processarMatrizEntrada, processarMatrizRevisao, consolidar, parseDate, parseNum, urlParaCsv };

@@ -19,7 +19,7 @@ Os dados da Filial ficam visíveis no repositório público do GitHub.
 - `config.js` – **senha de acesso** (perfil único "Qualidade") e **links padrão das fontes** (edite antes do deploy)
 
 ## Testar no computador
-Abra `index.html` no Chrome/Edge. A senha de acesso é passada pela equipe de Qualidade.
+Abra `index.html` no Chrome/Edge. A senha de acesso é passada pela equipe de Qualidade. **Pelo SGQ** (módulo "Controle de Tapiocas Alteradas") entra direto, sem a senha: o SGQ manda um código de uso único (vale 2 min), conferido no endereço `sgq` do `config.js`.
 Sem fontes configuradas, o app usa dados de exemplo.
 
 ## Trocar senhas

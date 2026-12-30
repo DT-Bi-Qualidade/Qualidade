@@ -10,6 +10,11 @@ window.APP_CONFIG = {
     'Qualidade': 'c37bdb7356265d9b2ca78311b02d48ee6030961a095d50a675cc64f4c46f44b8',
   },
 
+  // Entrada automática pelo SGQ: quem abre o dashboard pelo SGQ (módulo "Controle de Tapiocas Alteradas")
+  // chega com um código de uso único, que é conferido neste endereço — entra sem digitar a senha.
+  // Pelo link direto continua pedindo a senha. Deixe '' para desligar.
+  sgq: 'https://inspecao-da-qualidade-production.up.railway.app',
+
   // Histórico de tapioca alterada: primeiro ano mostrado (fabricações anteriores ficam de fora).
   // Anos novos (2027, 2028...) aparecem sozinhos assim que houver lançamento com fabricação nesse ano.
   historicoAPartirDe: 2024,
