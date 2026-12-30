@@ -414,7 +414,7 @@
     dados: [],
     filtrados: [],
     exemplo: true,
-    filtros: { de: '', ate: '', escopo: 'ambos' },
+    filtros: { de: '', ate: '', escopo: 'ambos', fabDe: '', fabAte: '' },
     ms: {},
     busca: '',
     histAbertos: new Set(), // meses do histórico abertos por tipo de alteração
@@ -572,21 +572,21 @@
         </button>
         <div class="ms-panel hidden absolute z-40 mt-1 w-full min-w-[230px] card shadow-lg p-2">
           <input type="text" placeholder="Buscar…" class="inp w-full mb-2 ms-busca" />
-          <div class="flex justify-end mb-1"><button type="button" class="text-xs text-indigo-600 hover:underline ms-limpar">Limpar seleção</button></div>
+          <div class="flex justify-end mb-1"><button type="button" class="text-xs text-brand hover:underline ms-limpar">Limpar seleção</button></div>
           <div class="ms-opts max-h-56 overflow-y-auto scroll-thin"></div>
         </div>
       </div>`;
     const btn = el.querySelector('button'), painel = el.querySelector('.ms-panel'), busca = el.querySelector('.ms-busca'), lista = el.querySelector('.ms-opts');
     const rotulo = () => {
       el.querySelector('button span').textContent = sel.size === 0 ? 'Todos' : sel.size === 1 ? [...sel][0] : `${sel.size} selecionados`;
-      btn.classList.toggle('ring-2', sel.size > 0); btn.classList.toggle('ring-indigo-200', sel.size > 0);
+      btn.classList.toggle('ring-2', sel.size > 0); btn.classList.toggle('ring-brand/30', sel.size > 0);
     };
     const render = () => {
       const q = norm(busca.value);
       const vis = opcoes.filter((o) => !q || norm(o).includes(q));
       lista.innerHTML = vis.length ? vis.map((o) => `
         <label class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer text-sm">
-          <input type="checkbox" class="accent-indigo-600" value="${esc(o)}" ${sel.has(o) ? 'checked' : ''}/>
+          <input type="checkbox" class="accent-[#E85D04]" value="${esc(o)}" ${sel.has(o) ? 'checked' : ''}/>
           <span class="truncate">${STATUS_COR[o] ? `<i style="background:${STATUS_COR[o]}" class="inline-block w-2 h-2 rounded-full mr-1.5"></i>` : ''}${esc(o)}</span>
         </label>`).join('') : '<p class="text-xs text-slate-400 px-2 py-2">Nada encontrado</p>';
     };
@@ -632,6 +632,14 @@
       if (de && r.data < de) return false;
       if (ate && r.data > ate) return false;
     }
+    // Data de fabricação (as linhas de revisão herdam a fabricação da entrada pelo lote).
+    // Com o filtro ativo, linhas sem data de fabricação válida ficam de fora.
+    const { fabDe, fabAte } = st.filtros;
+    if (fabDe || fabAte) {
+      if (!isIso(r.fabricacao)) return false;
+      if (fabDe && r.fabricacao < fabDe) return false;
+      if (fabAte && r.fabricacao > fabAte) return false;
+    }
     const m = st.ms;
     if (m.problema.sel.size && !m.problema.sel.has(r.problema)) return false;
     if (m.produto.sel.size && !m.produto.sel.has(r.produto)) return false;
@@ -645,7 +653,7 @@
   function aplicar() {
     st.filtrados = st.dados.filter(passa);
     st.pagina = 1;
-    const n = Object.values(st.ms).filter((m) => m.sel.size).length + (st.filtros.de || st.filtros.ate ? 1 : 0);
+    const n = Object.values(st.ms).filter((m) => m.sel.size).length + (st.filtros.de || st.filtros.ate ? 1 : 0) + (st.filtros.fabDe || st.filtros.fabAte ? 1 : 0);
     $('filtrosAtivos').textContent = n ? `(${n} ativo${n > 1 ? 's' : ''})` : '';
     renderKpis();
     renderGraficos();
@@ -676,10 +684,13 @@
     // Para revisão = total que entrou na Matriz − total já revisado (no período/filtros)
     const pendente = Math.max(0, entM - revTot);
 
+    // Cartões no estilo do SGQ: faixa colorida à esquerda, título em caixa alta e número em destaque
+    const ACCENTS = ['#111111', '#E85D04', '#FFB703', '#E85D04', '#2D6A4F'];
+    let nCard = 0;
     const card = (titulo, valor, unidade, sub, extra = '') => `
-      <div class="card p-4 flex flex-col">
-        <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">${titulo}</p>
-        <p class="mt-2 text-3xl font-semibold tabular-nums text-slate-900">${valor}<span class="text-sm font-medium text-slate-400 ml-1">${unidade}</span></p>
+      <div class="card p-4 flex flex-col" style="border-left:4px solid ${ACCENTS[nCard++ % ACCENTS.length]}">
+        <p class="text-xs font-bold text-gray-500 uppercase tracking-wide">${titulo}</p>
+        <p class="mt-2 text-3xl font-extrabold tabular-nums text-gray-900">${valor}<span class="text-sm font-semibold text-gray-400 ml-1">${unidade}</span></p>
         ${extra}
         <p class="mt-auto pt-2 text-xs text-slate-500 leading-relaxed">${sub}</p>
       </div>`;
@@ -792,7 +803,7 @@
     if (antigos.length) notas.push(fmt(sum(antigos)) + ' FD/CX fabricados antes de ' + anoMin);
     if (outraPlanta.length) notas.push(fmt(sum(outraPlanta)) + ' FD/CX sem planta (Filial/Matriz) informada');
     $('fabNota').innerHTML = notas.length ? 'Fora do histórico: ' + notas.join(' · ') + '.' +
-      (semFab.length ? ' <button type="button" data-acao="ver-sem-fab" class="text-indigo-600 hover:underline font-medium">Ver os sem data de fabricação na tabela</button>' : '') : '';
+      (semFab.length ? ' <button type="button" data-acao="ver-sem-fab" class="text-brand hover:underline font-medium">Ver os sem data de fabricação na tabela</button>' : '') : '';
 
     if (!comFab.length) { $('histFab').innerHTML = '<p class="text-sm text-slate-400 py-6 text-center">Nenhum registro com data de fabricação para os filtros atuais.</p>'; $('histLegenda').innerHTML = ''; st.histChaves = []; atualizarBotaoHist(); return; }
     const hoje = new Date(), anoAtual = hoje.getFullYear(), mesAtual = hoje.getMonth() + 1;
@@ -886,6 +897,7 @@
     const nomes = { problema: 'Alteração', produto: 'Produto', lote: 'Lote', origem: 'De onde veio', planta: 'Planta', status: 'Status' };
     const p = [];
     if (st.filtros.de || st.filtros.ate) p.push('Período: ' + (st.filtros.de ? fmtData(st.filtros.de) : '…') + ' a ' + (st.filtros.ate ? fmtData(st.filtros.ate) : '…'));
+    if (st.filtros.fabDe || st.filtros.fabAte) p.push('Fabricação: ' + (st.filtros.fabDe ? fmtData(st.filtros.fabDe) : '…') + ' a ' + (st.filtros.fabAte ? fmtData(st.filtros.fabAte) : '…'));
     Object.entries(st.ms).forEach(([k, m]) => { if (m.sel.size) p.push((nomes[k] || k) + ': ' + [...m.sel].join(', ')); });
     return p.length ? p.join(' · ') : 'Sem filtros';
   }
@@ -1191,6 +1203,8 @@
     $('fDe').addEventListener('change', (e) => { st.filtros.de = e.target.value; aplicar(); });
     $('fAte').addEventListener('change', (e) => { st.filtros.ate = e.target.value; aplicar(); });
     $('fEscopo').addEventListener('change', (e) => { st.filtros.escopo = e.target.value; aplicar(); });
+    $('fFabDe').addEventListener('change', (e) => { st.filtros.fabDe = e.target.value; aplicar(); });
+    $('fFabAte').addEventListener('change', (e) => { st.filtros.fabAte = e.target.value; aplicar(); });
     $('histFab').addEventListener('click', (e) => {
       const tr = e.target.closest('tr[data-k]');
       if (!tr) return;
@@ -1211,7 +1225,8 @@
     $('chipSemFab').addEventListener('click', () => { st.soSemFab = false; renderTabela(); });
     $('btnLimpar').addEventListener('click', () => {
       st.soSemFab = false;
-      st.filtros = { de: '', ate: '', escopo: 'ambos' };
+      st.filtros = { de: '', ate: '', escopo: 'ambos', fabDe: '', fabAte: '' };
+      $('fFabDe').value = ''; $('fFabAte').value = '';
       $('fDe').value = ''; $('fAte').value = ''; $('fEscopo').value = 'ambos';
       Object.values(st.ms).forEach((m) => m.limpar());
       aplicar();
